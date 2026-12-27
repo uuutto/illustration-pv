@@ -1,0 +1,14 @@
+@import '@fontsource/noto-serif-sc/900.css';
+@import '@fontsource/barlow-condensed/latin-900-italic.css';
+@import '@fontsource/barlow-condensed/latin-900.css';
+@import '@fontsource/ibm-plex-mono/latin-600.css';
+* {
+  box-sizing: border-box;
+}
+div {
+  white-space: nowrap;
+}
+svg,
+img {
+  display: block;
+}

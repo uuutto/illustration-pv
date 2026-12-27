@@ -1,0 +1,4 @@
+interface:
+  display_name: "插画转动画 PV"
+  short_description: "把单张插画、循环动图或透明序列剪成配乐卡点的横屏动画短片"
+  default_prompt: "用 $illustration-pv 把这张插画剪成 14 秒横屏 PV，保留原有动作，先看分镜再导出。"
