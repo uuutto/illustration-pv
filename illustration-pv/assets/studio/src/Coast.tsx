@@ -1,25 +1,34 @@
 import React from 'react';
+import plan from '../pv.json';
+const mode = (plan as { style?: string }).style;
+const twilight = mode === 'rain' || mode === 'neon',
+  winter = mode === 'snow';
 // A self-contained two-plane illustration. No network or image files are needed.
-const navy = '#10364b',
-  sea = '#0888a3',
-  milk = '#fff6db',
-  red = '#fa5430',
+const navy = twilight ? '#081c38' : winter ? '#293f55' : '#10364b',
+  sea = twilight ? '#154968' : winter ? '#6b899d' : '#0888a3',
+  milk = twilight ? '#9eb5cb' : winter ? '#f1fbfd' : '#fff6db',
+  red = mode === 'speed' ? '#f7d833' : mode === 'neon' ? '#fa4998' : '#fa5430',
   gold = '#ffb51c';
 export function Coast({ f, sky = false }: { f: number; sky?: boolean }) {
   const t = (f * Math.PI) / 120;
   if (sky)
     return (
       <svg preserveAspectRatio="xMidYMid slice" viewBox="0 0 1200 1600" width="100%" height="100%">
-        <rect width="1200" height="1600" fill="#70ddd9" />
-        <path d="M0 0H1200V189L0 370Z" fill="#49c6d5" />
-        <circle cx={400 + 35 * Math.sin(t)} cy="430" r="331" fill="#ffbe35" />
+        <rect width="1200" height="1600" fill={twilight ? '#273e6b' : winter ? '#a7bdd0' : '#70ddd9'} />
+        <path d="M0 0H1200V189L0 370Z" fill={twilight ? '#0d244e' : winter ? '#7794ae' : '#49c6d5'} />
+        <circle
+          cx={400 + 35 * Math.sin(t)}
+          cy="430"
+          r="331"
+          fill={twilight ? '#ffdda0' : winter ? '#ffeac3' : '#ffbe35'}
+        />
         <circle cx={400 + 35 * Math.sin(t)} cy="430" r="350" stroke={milk} fill="none" strokeWidth="3" />
         {[0, 1, 2, 3, 4, 5, 6].map((i) => (
           <path
             key={i}
             d="M0 70 Q60 33 150 53 Q222 -49 345 35 Q414 18 506 53 L700 64Z"
             fill={milk}
-            opacity={0.78 + 0.18 * Math.cos(i)}
+            opacity={twilight ? 0.17 : 0.78 + 0.18 * Math.cos(i)}
             transform={
               'translate(' +
               (-410 + i * 154 + 67 * Math.sin(t + 3 * i)) +
@@ -31,7 +40,10 @@ export function Coast({ f, sky = false }: { f: number; sky?: boolean }) {
             }
           />
         ))}
-        <path d="M0 844L195 760 270 786 454 717 696 765 893 715 1200 590V1050H0Z" fill="#469bb1" />
+        <path
+          d="M0 844L195 760 270 786 454 717 696 765 893 715 1200 590V1050H0Z"
+          fill={twilight ? '#264067' : winter ? '#eaf3fe' : '#469bb1'}
+        />
         <path d="M0 850L150 811 357 864 539 840 720 918 901 821 1200 749V990H0Z" fill="#246b89" />
         <rect y="936" width="1200" height="664" fill={sea} />
         {Array.from({ length: 50 }, (_, i) => (

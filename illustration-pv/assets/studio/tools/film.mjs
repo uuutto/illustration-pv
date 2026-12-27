@@ -5,7 +5,7 @@ import { availableParallelism } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { bundle } from '@remotion/bundler';
 import { openBrowser, renderStill, renderMedia, selectComposition } from '@remotion/renderer';
-import { validate, names, fps } from './plan.mjs';
+import { validate, selectSamples, fps } from './plan.mjs';
 
 process.chdir(join(dirname(fileURLToPath(import.meta.url)), '..'));
 const mode = process.argv[2];
@@ -32,7 +32,8 @@ const probe = (f) =>
   ).streams;
 const pv = read('pv.json'),
   m = read('media.json');
-const { length, boundaries } = validate(pv);
+const timeline = validate(pv);
+const { length, boundaries, layout } = timeline;
 const file = (path) => {
   if (!statSync(join('public', path)).isFile()) throw Error('Missing ' + path);
 };
@@ -65,7 +66,9 @@ if (audible) {
 }
 run('ffprobe', ['-version']);
 ff(['-version']);
-const cuts = names.map((shot, i) => ({
+const cuts = layout.map((shot, i) => ({
+  ...pv.shots?.[i],
+  shotIndex: i + 1,
   shot,
   frame: boundaries[i],
   seconds: +(boundaries[i] / fps).toFixed(3),
@@ -82,27 +85,14 @@ console.log(
 if (mode === 'check') process.exit(0);
 const out = resolve('out');
 mkdirSync(out, { recursive: true });
-const samples = [
-  [0, 0.24],
-  [0, 0.74],
-  [1, 0.2],
-  [1, 0.73],
-  [2, 0.73],
-  [3, 0.29],
-  [3, 0.87],
-  [4, 0.11],
-  [4, 0.52],
-  [4, 0.86],
-  [5, 0.55],
-  [6, 0.78],
-].map(([i, p]) => boundaries[i] + Math.floor((boundaries[i + 1] - boundaries[i]) * p));
+const samples = selectSamples(pv, timeline);
 writeFileSync(join(out, 'cuts.json'), JSON.stringify({ fps, length, cuts, samples }, null, 2) + '\n');
 const serveUrl = await bundle({ entryPoint: resolve('src/index.tsx') });
 const browserExecutable = process.env.REMOTION_BROWSER_EXECUTABLE || null;
 const browser = await openBrowser('chrome', { browserExecutable });
 const threads = Math.max(
   1,
-  Math.min(6, Math.floor(availableParallelism() / 2), Number(process.env.PV_THREADS) || 5),
+  Math.min(6, Math.floor(availableParallelism() / 2), Math.floor(Number(process.env.PV_THREADS)) || 5),
 );
 const sheet = join(out, 'storyboard.jpg');
 const mosaic = 'scale=480:270:flags=lanczos,tile=3x4:padding=5:margin=5:color=0x142932';

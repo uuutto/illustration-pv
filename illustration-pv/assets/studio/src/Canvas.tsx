@@ -35,7 +35,7 @@ type Lens = {
   to?: number;
   style?: React.CSSProperties;
 };
-const SceneImage = ({ f }: { f: number }) => {
+export const SceneImage = ({ f }: { f: number }) => {
   if (media.kind === 'demo') return <Coast f={f} />;
   const i = Math.floor((f * media.rate) / 30) % media.count;
   const src =
@@ -116,7 +116,12 @@ export function Star({ x, y, s, r = 0 }: { x: number; y: number; s: number; r?: 
   );
 }
 export const Glow = ({ x, y, v = 1 }: { x: number; y: number; v?: number }) => (
-  <AbsoluteFill style={{ mixBlendMode: 'screen', opacity: v }}>
+  <AbsoluteFill
+    style={{
+      mixBlendMode: 'screen',
+      opacity: v * Math.min(1, (pv as { intensity?: number }).intensity ?? 1),
+    }}
+  >
     <div
       style={{
         ...box(x - 822, y - 822, 1644, 1644),
@@ -134,28 +139,31 @@ export const Glow = ({ x, y, v = 1 }: { x: number; y: number; v?: number }) => (
 export function Wind({ f, leaves = false }: { f: number; leaves?: boolean }) {
   return (
     <AbsoluteFill style={{ pointerEvents: 'none' }}>
-      {Array.from({ length: leaves ? 16 : 45 }, (_, i) => {
-        const phase = (f / (leaves ? 115 : 256) + noise(i + 72)) % 1;
-        const x = -230 + phase * 2400;
-        const y = -230 + 1643 * noise(i + 12) - phase * 258 + 63 * Math.sin(phase * 6 + 3 * i);
-        const a = phase * 300 + 343 * noise(i);
-        const h = (leaves ? 22 : 3) * (1 + noise(33 + i) * 2.4);
-        if (!leaves && i % 8 === 0)
-          return <Star key={i} x={x} y={y} s={h * (1.6 + Math.sin(a / 15))} r={a} />;
-        return (
-          <div
-            key={i}
-            style={{
-              ...box(x, y, leaves ? 2 * h : h, h),
-              background: leaves ? [c.accent, c.paper, c.sun][i % 3] : c.paper,
-              borderRadius: leaves ? '96% 0 96% 0' : '50%',
-              opacity: 0.48 + 0.45 * Math.sin(phase * Math.PI),
-              transform: 'rotate(' + a + 'deg) scaleY(' + (leaves ? Math.sin(0.03 * a) : 1) + ')',
-              filter: leaves ? 'blur(2px)' : 'none',
-            }}
-          />
-        );
-      })}
+      {Array.from(
+        { length: Math.round((leaves ? 16 : 45) * ((pv as { intensity?: number }).intensity ?? 1)) },
+        (_, i) => {
+          const phase = (f / (leaves ? 115 : 256) + noise(i + 72)) % 1;
+          const x = -230 + phase * 2400;
+          const y = -230 + 1643 * noise(i + 12) - phase * 258 + 63 * Math.sin(phase * 6 + 3 * i);
+          const a = phase * 300 + 343 * noise(i);
+          const h = (leaves ? 22 : 3) * (1 + noise(33 + i) * 2.4);
+          if (!leaves && i % 8 === 0)
+            return <Star key={i} x={x} y={y} s={h * (1.6 + Math.sin(a / 15))} r={a} />;
+          return (
+            <div
+              key={i}
+              style={{
+                ...box(x, y, leaves ? 2 * h : h, h),
+                background: leaves ? [c.accent, c.paper, c.sun][i % 3] : c.paper,
+                borderRadius: leaves ? '96% 0 96% 0' : '50%',
+                opacity: 0.48 + 0.45 * Math.sin(phase * Math.PI),
+                transform: 'rotate(' + a + 'deg) scaleY(' + (leaves ? Math.sin(0.03 * a) : 1) + ')',
+                filter: leaves ? 'blur(2px)' : 'none',
+              }}
+            />
+          );
+        },
+      )}
     </AbsoluteFill>
   );
 }

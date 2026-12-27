@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import {
+  readFileSync,
   existsSync,
   mkdirSync,
   cpSync,
@@ -17,10 +18,16 @@ import { parseArgs } from 'node:util';
 import { spawnSync } from 'node:child_process';
 import { validate, fps } from '../assets/studio/tools/plan.mjs';
 
+import { inspect } from './scan.mjs';
+import { direct } from './direct.mjs';
 const template = fileURLToPath(new URL('../assets/studio/', import.meta.url));
 const options = {};
 for (const name of [
   'input',
+  'style',
+  'brief',
+  'seconds',
+  'intensity',
   'plate',
   'music',
   'title',
@@ -33,7 +40,7 @@ for (const name of [
   'music-offset',
 ])
   options[name] = { type: 'string' };
-for (const name of ['demo', 'cutout', 'help']) options[name] = { type: 'boolean' };
+for (const name of ['demo', 'cutout', 'help', 'plan-only']) options[name] = { type: 'boolean' };
 function run(bin, args) {
   const r = spawnSync(bin, args, { encoding: 'utf8', windowsHide: true });
   if (r.error || r.status !== 0)
@@ -76,9 +83,6 @@ function still(path, dest) {
   ff(['-i', path, '-frames:v', '1', '-pix_fmt', 'rgba', '-update', '1', dest]);
   return probe(dest);
 }
-function point(s, def) {
-  return s === undefined ? def : s.split(',').map((x) => (x.trim() === '' ? NaN : Number(x)));
-}
 function local(s) {
   const path = resolve(s);
   if (!existsSync(path)) throw Error('No such local path: ' + path);
@@ -88,20 +92,25 @@ function main() {
   const { positionals, values: a } = parseArgs({ options, allowPositionals: true });
   if (a.help) {
     console.log(
-      'node create.mjs NEW_FOLDER (--input STILL|VIDEO|PNG_DIRECTORY | --demo)\n' +
+      'node create.mjs [NEW_FOLDER] (--input STILL|VIDEO|PNG_DIRECTORY | --demo)\n' +
+        '[--style auto|summer|rain|pond|snow|speed|neon|quiet] [--brief FILE] [--plan-only] [--seconds N] [--intensity 0..2]\n' +
         '[--plate IMAGE | --cutout] [--music AUDIO] [--music-offset SEC] [--bpm 120] [--source-fps 30]\n' +
         '[--title TEXT] [--subtitle TEXT] [--focus 0.5,0.32] [--detail 0.5,0.52] [--motion 0.76,0.46]',
     );
     return;
   }
-  if (positionals.length !== 1 || Boolean(a.input) === Boolean(a.demo))
+  if (
+    (a['plan-only'] ? positionals.length > 1 : positionals.length !== 1) ||
+    Boolean(a.input) === Boolean(a.demo)
+  )
     throw Error('Choose a new folder and one of --input or --demo. See --help.');
   if (a.demo && (a.cutout || a.plate)) throw Error('Use --plate or --cutout with your own media.');
   if (a['music-offset'] !== undefined && !a.music) throw Error('--music-offset requires --music.');
-  const dest = resolve(positionals[0]);
-  if (existsSync(dest)) throw Error('Destination already exists. Choose a new directory.');
+  const dest = resolve(positionals[0] ?? '.');
+  if (!a['plan-only'] && existsSync(dest))
+    throw Error('Destination already exists. Choose a new directory.');
   const rel = relative(join(template, '..', '..'), dest);
-  if (!isAbsolute(rel) && !rel.startsWith('..'))
+  if (!a['plan-only'] && !isAbsolute(rel) && !rel.startsWith('..'))
     throw Error('Keep personal projects outside the installed skill.');
   const pub = join(dest, 'public');
   const file = a.input && local(a.input),
@@ -117,22 +126,6 @@ function main() {
     sourceFps > 120
   )
     throw Error('Check --music-offset (≥0) or --source-fps (1–120).');
-  const pv = {
-    title: a.title ?? (a.demo ? '海风来信' : '风的回声'),
-    subtitle: a.subtitle ?? (a.demo ? 'LETTERS FROM THE SEA' : 'ECHOES OF WIND'),
-    opening: a.demo ? '海风绕过灯塔。' : '風が吹いた。',
-    answer: a.demo ? '带回远方的信。' : '君が振り向いた。',
-    stamp: a.demo ? '海' : '夏',
-    print: a.demo ? 'SEABREEZE' : 'GLANCE',
-    bpm: Number(a.bpm ?? 120),
-    beats: [7, 1, 4, 4, 4, 4, 4],
-    volume: 0.9,
-    focus: point(a.focus, a.demo ? [0.55, 0.28] : [0.5, 0.31]),
-    detail: point(a.detail, a.demo ? [0.49, 0.59] : [0.46, 0.54]),
-    motion: point(a.motion, a.demo ? [0.77, 0.68] : [0.73, 0.43]),
-    palette: { ink: '#102e3b', paper: '#fff7e6', accent: '#f55227', sun: '#ffb11a', sky: '#0b8ca4' },
-  };
-  const { length } = validate(pv);
   run('ffprobe', ['-version']);
   run('ffmpeg', ['-version']);
   let kind = 'demo',
@@ -164,6 +157,24 @@ function main() {
       else kind = cutout ? 'png' : 'jpg';
     }
   }
+  const brief = a.brief ? JSON.parse(readFileSync(local(a.brief), 'utf8').replace(/^\uFEFF/, '')) : {};
+  if (!brief || Array.isArray(brief) || typeof brief !== 'object')
+    throw Error('Provide a JSON object for --brief.');
+  const source = list.length ? join(file, list[0]) : file;
+  const other =
+    list.length > 1
+      ? [0.18, 0.41, 0.68, 0.89].map((k) => join(file, list[Math.floor(k * list.length)]))
+      : [];
+  const scan = source ? inspect({ source, clip: kind !== 'still' && !list.length, plate, other }) : null;
+  const { pv, decision } = direct({ flags: a, brief, scan, music: track, offset });
+  const { length } = validate(pv);
+  if (track && pv.volume > 0 && decision.audio.seconds < (length - 1) / fps)
+    throw Error('Music is shorter than the cut. Use --seconds or provide a longer track.');
+  if (a['plan-only']) {
+    console.log(JSON.stringify({ pv, decision, length }, null, 2));
+    return;
+  }
+  console.log(pv.style + ' | ' + pv.shots.length + ' shots | ' + pv.bpm + ' BPM | ' + decision.reason);
   mkdirSync(dest, { recursive: true });
   cpSync(template, dest, {
     recursive: true,
@@ -226,6 +237,7 @@ function main() {
   const meta = { kind, width: w, height: h, rate, count, cutout, plate: !!plate, music: !!track };
   const save = (name, obj) => writeFileSync(join(dest, name), JSON.stringify(obj, null, 2) + '\n');
   save('pv.json', pv);
+  save('director.json', decision);
   save('media.json', meta);
   writeFileSync(join(dest, '.gitignore'), 'node_modules/\n/public/\n/out/\n');
   console.log(

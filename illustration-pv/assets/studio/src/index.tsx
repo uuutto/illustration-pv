@@ -10,7 +10,8 @@ import {
   staticFile,
   useCurrentFrame,
 } from 'remotion';
-import { fps, validate } from '../tools/plan.mjs';
+import { Directed } from './Direction';
+import { fps, validate, classic } from '../tools/plan.mjs';
 import pv from '../pv.json';
 import media from '../media.json';
 import { W, H, c, clamp } from './Canvas';
@@ -33,11 +34,15 @@ function Film() {
       .then(() => continueRender(ready))
       .catch(cancelRender);
   }, [ready]);
-  const i = shots.findIndex((_, k) => f < boundaries[k + 1]);
+  const i = boundaries.findIndex((b: number) => f < b) - 1;
   const Shot = shots[i];
   return (
     <AbsoluteFill style={{ background: c.ink, overflow: 'hidden' }}>
-      <Shot f={f} u={(f - boundaries[i]) / (boundaries[i + 1] - boundaries[i])} />
+      {classic(pv) ? (
+        <Shot f={f} u={(f - boundaries[i]) / (boundaries[i + 1] - boundaries[i])} />
+      ) : (
+        <Directed f={f} index={i} bounds={boundaries} />
+      )}
       {media.music && pv.volume > 0 ? (
         <Html5Audio
           src={staticFile('music.wav')}

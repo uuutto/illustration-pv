@@ -1,32 +1,81 @@
-# 分镜、坐标和声音
+# 按画面导演
 
-## 取景
+## 看图和选镜
 
-`--input` 接受本地 JPG / PNG、常规 H.264 视频或单一 PNG 序列目录。序列按文件名中的数字自然排序，每张图应保留相同大小的完整画布，区分人物的透明度。上限 1800 张。`--source-fps` 只控制帧目录的播放速度。视频从头转换为 30 fps，最多取初始工程时长。源片比时间线短时循环使用，变更时长后注意检查衔接。
+独立命令用 FFmpeg 在本机采样画面的明暗、颜色、细节与帧间变化，生成三个构图候选。视频抽开头约 3 秒内至多十帧，帧目录取分布在序列中的样本。候选框可能跟着灯光或文字走，不能保证识别人物、真实天气或物体。用 Codex 时结合原图写分镜说明，特别留意背光、小脸、画面边缘和主角之外的高亮物体。
 
-`--plate` 提供相同比例的背景，并开启透明主体模式。没有底图可用 `--cutout` 配合带透明度的 PNG，模板会使用配色中的渐变。普通不透明图片直接导入，底色和人物作为整体移动。已经铺好字幕的短片会连字一起被放大，优先用干净素材。
+| --style | 默认镜头 | 节拍 | 重点 |
+| --- | ---: | --- | --- |
+| summer | 7 | 120 BPM · 14 秒 | 经典三联画、换景、海报反转 |
+| rain | 5 | 75 BPM · 16 秒 | 环境、细节、平移、近景、留白 |
+| pond | 6 | 80 BPM · 15 秒 | 沿水面到人物，花瓣、萤光、涟漪 |
+| snow | 4 | 72 BPM · 16.67 秒 | 长推镜、雪粒、雾和柔和叠化 |
+| speed | 9 | 150 BPM · 9.6 秒 | 快切、倾斜跟拍、划屏和冲刺海报 |
+| neon | 8 | 128 BPM · 约 12.2 秒 | 扫描、错位、双色灯光与分屏 |
+| quiet | 5 | 96 BPM · 12.5 秒 | 线索不足时选用的轻运镜 |
 
-在工程目录修改 `pv.json`，坐标值为数字数组。原画宽 1600、高 2000，眼睛在 (720,500)，则 `focus` 写为 `[0.45,0.25]`。主焦点用于开场、回看和尾卡，`detail` 与 `motion` 决定快切和三联画的后两幅。不要把透明部件自身裁切后的坐标当成整张画布的坐标。
+默认 `auto`。指定风格优先于图像推断，未指定时先看说明中的 tags，再用像素特征。内置 `--demo` 默认保留经典灯塔动画，可加 `--style snow` 等比较。输出的 `director.json` 记录初始判断和声音分析，后续剪辑改 `pv.json`。
 
-## 节拍表
+## 写一份分镜说明
 
-| 段落 | 默认秒数 | 默认拍数 | 检查点 |
-|---|---|---|---|
-| 特写拉开 | 0–3.5 | 7 | 主要表情清楚，竖排文字不遮眼 |
-| 两次快切 | 3.5–4 | 1 | 一个细节接一个运动方向 |
-| 换景 | 4–6 | 4 | 有透明层时独立铺景，整图走斜切 |
-| 三联画 | 6–8 | 4 | 三个窗口都保留重点 |
-| 海报 | 8–10 | 4 | 黑白过渡到套色，关键细节可见 |
-| 回看 | 10–12 | 4 | 放大避免虚焦 |
-| 片名 | 12–14 | 4 | 整个片名看得清，留出尾音 |
+将下面的示例改成适用于当前素材的 `brief.json`，传给 `--brief brief.json`。所有字段可选。命令行选项覆盖同名配置。
 
-每段持续拍数写在 `beats` 数组，七个数依次对应上表，单段 1–32 拍。整片时长约为总拍数 × 60 ÷ BPM，按累计时长取整到帧，最长 60 秒。默认 28 拍，调到 140 BPM 是 12 秒。只想增加 2 秒片尾，可在 120 BPM 下将最后一个数从 4 改为 8。切点见 `out/cuts.json`。这里使用输入的速度排镜，需要人工核对音乐的实际重拍。
+```json
+{
+  "tags": ["雨夜", "窗边"],
+  "notes": "先看窗外远灯，再看杯口蒸汽，最后回到人物眼睛。",
+  "title": "港湾夜雨",
+  "subtitle": "RAIN AT THE HARBOR",
+  "opening": "灯火隔着一场雨",
+  "answer": "等一艘晚归的船",
+  "focus": [0.78, 0.31],
+  "detail": [0.34, 0.79],
+  "motion": [0.22, 0.42],
+  "intensity": 0.9,
+  "zones": {
+    "window": [0, 0, 0.69, 0.76],
+    "steam": [0.34, 0.72],
+    "protect": [0.7, 0.05, 0.3, 0.51]
+  }
+}
+```
 
-- `opening` 和 `answer` 是两句独立的竖排短句，各 1–10 个字符。`stamp` 只放一个点题字。`print` 是拼贴背景，适合大写短词。片名最多 12 字，四字效果最好。长英文标题建议放在 `subtitle`。
-- `palette` 包含文字色 ink、纸色 paper、强调色 accent、阳光色 sun 和天空色 sky。使用六位十六进制色值。肤色区域和字幕要有足够明暗差。
-- `--music-offset` 的单位为秒，正值会跳过音频开头。导入最多 60 秒本地声音。配乐不足时先缩短镜头或更换音频。`volume` 范围 0–1。预览分镜是静态图，带声音的预览用 `npm run studio` 或看导出的 MP4。
-- 画面主逻辑在 `src/Shots.tsx`，取景和前后景在 `src/Canvas.tsx`。保持 `media.json` 与 `public/` 对应。换素材时新建工程，保留旧工程用于比较。
+- 点用 [x/图宽, y/图高]，原点是完整原图左上角。矩形用 [左, 上, 宽度, 高度]，都在 0 到 1 内。主焦点 focus 通常放在眼睛，detail 放在手或道具，motion 放在发梢、旗子或水面。经典三联画依次使用这三点。
+- `zones` 的 window 控制玻璃雨滴与散景范围，protect 减弱前景粒子，steam、water、breath、lamp 各是一个点。水纹、蒸汽、呼气需同时有定位点和对应镜头效果。原片已有特效时用 `"omitEffects":["snow"]` 等移除，或用 `--intensity 0.6` 减轻。强度 0–2，经典版主要控制光点和风。
+- `palette` 可覆盖 ink、paper、accent、sun、sky 的六位十六进制色值。片名 1–12 字，英文副标题最多 26 字，opening 和 answer 各 1–10 字，stamp 一个字，print 适合简短英文。
+- 新风格可复制并调整 `pv.json` 的 shots 和 beats，顺序一一对应。也可通过说明文件一次提供两项。镜头 2–12 段，每段至少 3 帧。经典七镜头的内部动画留在 Shots.tsx，可改拍数、配色、取景点，若想重排则用下方通用镜头。
+- 通用镜头 id 可选 establish、close、travel、portrait、water、finale、ignite、punch、bank、split、poster、scan。target 选 focus、detail 或 motion。zoom 是起止放大倍数 [1,4] 范围。transition 可选 cut、fade、dissolve、veil、flash、signal、slash。text 可省略或用 opening、answer。effects 为数组，可含 glow、rain、bokeh、mist、snow、steam、breath、fireflies、ripples、motes、petals、streak、dust、glitch、lines。
 
-## 本地运行
+```json
+{
+  "shots": [
+    {"id":"travel","target":"motion","zoom":[1.2,1.5],"transition":"fade","effects":["rain"],"text":"opening"},
+    {"id":"portrait","target":"focus","zoom":[1.1,1.6],"transition":"dissolve","effects":["bokeh"]},
+    {"id":"finale","target":"focus","zoom":[1.3,1.1],"transition":"dissolve","effects":["glow"]}
+  ],
+  "beats": [6,6,4]
+}
+```
 
-首次运行 npm 需要能访问依赖源。Remotion 可以下载配套浏览器，已有兼容的 Chrome Headless Shell 时将可执行文件绝对路径设为环境变量 `REMOTION_BROWSER_EXECUTABLE`。内存不足时把 `PV_THREADS` 设置为 2，串行检查素材后再出全片。模板内置字体由 npm 提供。Windows 下 PowerShell 限制 npm 脚本时可使用 npm.cmd。
+## 输入和声音
+
+JPG、PNG 用整图。H.264 视频按 30 fps 解码，最多取建项时的片长，短于时间线会重复。透明 PNG 序列按文件名自然排序，保持完整等尺寸画布，至多 1800 张。`--source-fps` 指定序列帧率。搭配 `--plate 背景.png` 或 `--cutout`。视频默认不带声音，可将同一文件再作为 `--music` 输入。
+
+默认拍数 × 60 ÷ BPM 决定时长，按累计时间取整到帧。`--seconds` 可把全片按比例定在 4–60 秒。`--bpm` 为 40–240。音频最多导入 60 秒，`--music-offset` 是从开头略去的秒数。未锁定速度时，只有稳定且接近所选风格的节拍估计才会被采用。无明显重拍时保留预设速度。未锁时长、速度和拍数时，短配乐若有至少 6 秒可自动收短分镜。过短的锁定配乐会报错。对照 `out/cuts.json` 与试听校正，音量 volume 在 0–1 之间。
+
+## 局部动作
+
+已有成片直接用 `--input`。只有源图且需要长发等局部动作时，选用可选的 [animate-still](https://github.com/uuutto/animate-still) 桥接。需要它的本地 Python、See-through 权重和 Mesh Avatar Studio 环境。输入、拆层和个人工程留在该工具的私有项目目录。独立 PV 剪辑不需要安装它。
+
+在技能目录调用 `python scripts/animate.py source.png --name study` 进行自动拆层，已有完全匹配的拆层会复验缓存。检查 PSD 和遮挡，按 animate-still 的长发指南逐图校准发根、发梢和眼睛。通过 `--recipe` 仅运行明确选择并已审阅的本地 Python 配方。或者用 `--run` 复用同图已验收的成片。未指定 focus 时读取成片记录中的眼区中心。两种方式都保持原图及旧工程不变。
+
+```sh
+python scripts/animate.py source.png --name study --recipe scene.py --project new-film -- --style summer
+python scripts/animate.py source.png --name study --run hybrid --project another-film --brief brief.json -- --bpm 120
+```
+
+相邻目录没有安装 animate-still 时传 `--skill` 指向其含 SKILL.md 的目录。只有分层结果时不会自动猜测人物骨骼或创建眨眼。先校准，复核运动幅度和遮挡，再在生成的工程目录安装依赖和预览。
+
+## 运行检查
+
+用 Node.js 22 或 24、npm、ffmpeg 和 ffprobe。初次安装依赖和浏览器可能需要联网。可设 `REMOTION_BROWSER_EXECUTABLE` 指向 Chrome Headless Shell。内存紧张时用 `PV_THREADS=2`。PowerShell 可用 npm.cmd。改完镜头再运行 `npm run preview` 和 `npm run render`，对照 12 格分镜、实际切点、音频及黑帧和卡帧报告。
